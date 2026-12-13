@@ -5,6 +5,9 @@ import (
 	"io"
 	"os"
 
+	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
+
 	"github.com/GBerghoff/envdiff/internal/diff"
 	"github.com/GBerghoff/envdiff/internal/render"
 	"github.com/GBerghoff/envdiff/internal/snapshot"
@@ -77,10 +80,16 @@ func runRender(cmd *cobra.Command, args []string) error {
 	}
 
 	if renderOutput != "" {
+		if !renderMarkdown {
+			output = ansi.Strip(output)
+		}
 		if err := os.WriteFile(renderOutput, []byte(output), 0600); err != nil {
 			return fmt.Errorf("failed to write output: %w", err)
 		}
 		fmt.Fprintf(os.Stderr, "Output saved to %s\n", renderOutput)
+	} else if !renderMarkdown {
+		// Downsample colors for stdout's profile (plain text when piped or NO_COLOR).
+		_, _ = lipgloss.Print(output)
 	} else {
 		fmt.Print(output)
 	}
