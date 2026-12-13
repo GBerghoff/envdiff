@@ -265,7 +265,7 @@ if len(nodes) == 2 {
 | `github.com/spf13/cobra` | CLI framework for commands, flags, and help |
 | `gopkg.in/yaml.v3` | YAML configuration parsing |
 | `github.com/Masterminds/semver/v3` | Semantic version constraint validation |
-| `github.com/charmbracelet/lipgloss` | Terminal styling and formatting |
+| `charm.land/lipgloss/v2` | Terminal styling and formatting |
 
 ## Extension Points
 

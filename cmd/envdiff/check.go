@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"os"
 
+	"charm.land/lipgloss/v2"
+
 	"github.com/GBerghoff/envdiff/internal/check"
 	"github.com/GBerghoff/envdiff/internal/collector"
 	"github.com/GBerghoff/envdiff/internal/config"
@@ -92,7 +94,7 @@ func runCheck(cmd *cobra.Command, args []string) error {
 		}
 		fmt.Println(string(output))
 	} else {
-		fmt.Print(report.RenderCLI())
+		_, _ = lipgloss.Print(report.RenderCLI())
 	}
 
 	if report.Failed > 0 {

@@ -4,6 +4,9 @@ import (
 	"fmt"
 	"os"
 
+	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
+
 	"github.com/GBerghoff/envdiff/internal/collector"
 	"github.com/GBerghoff/envdiff/internal/config"
 	"github.com/GBerghoff/envdiff/internal/render"
@@ -102,10 +105,16 @@ func runSnapshot(cmd *cobra.Command, args []string) error {
 
 	// Write output
 	if snapshotOutput != "" {
+		if snapshotFormat == "cli" {
+			output = []byte(ansi.Strip(string(output)))
+		}
 		if err := os.WriteFile(snapshotOutput, output, 0600); err != nil {
 			return fmt.Errorf("failed to write output: %w", err)
 		}
 		fmt.Fprintf(os.Stderr, "Snapshot saved to %s\n", snapshotOutput)
+	} else if snapshotFormat == "cli" {
+		// Downsample colors for stdout's profile (plain text when piped or NO_COLOR).
+		_, _ = lipgloss.Print(string(output))
 	} else {
 		fmt.Print(string(output))
 	}
