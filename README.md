@@ -25,11 +25,15 @@ Unlike running `diff <(env)` or manual comparison:
 ## Install
 
 ```bash
+# Homebrew (macOS/Linux)
+brew install GBerghoff/tap/envdiff
+
+# Nix (nixpkgs)
+nix run nixpkgs#envdiff
+# or: nix-shell -p envdiff
+
 # Quick install (Linux/macOS)
 curl -fsSL https://raw.githubusercontent.com/GBerghoff/envdiff/main/install.sh | sh
-
-# Homebrew (coming soon)
-# brew install GBerghoff/tap/envdiff
 
 # Go install
 go install github.com/GBerghoff/envdiff/cmd/envdiff@latest

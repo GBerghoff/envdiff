@@ -62,3 +62,17 @@ release:
   github:
     owner: GBerghoff
     name: envdiff
+
+brews:
+  - name: envdiff
+    repository:
+      owner: GBerghoff
+      name: homebrew-tap
+      branch: main
+      token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
+    directory: Formula
+    homepage: "https://github.com/GBerghoff/envdiff"
+    description: "CLI tool to snapshot and diff environments - helping find the differences that matter"
+    license: "MIT"
+    test: |
+      assert_match version.to_s, shell_output("#{bin}/envdiff --version")
