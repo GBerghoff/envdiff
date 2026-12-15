@@ -52,9 +52,13 @@ envdiff snapshot -o local.json
 envdiff init                    # Create envdiff.yaml template
 envdiff check                   # Validate against requirements
 
-# Compare two snapshots
+# Compare your live environment against a snapshot or Docker container
+envdiff compare local ci.json
+envdiff compare local docker://my-app
+
+# Compare two saved snapshots (auto-renders in a terminal, JSON when piped)
 envdiff compare local.json ci.json
-envdiff compare local.json ci.json | envdiff render -
+envdiff compare local.json ci.json --format md
 ```
 
 ## Commands
@@ -79,12 +83,15 @@ envdiff snapshot --no-redact        # Include secret values
 
 ### `envdiff compare`
 
-Compare two or more snapshots.
+Compare two or more snapshots or live targets (`local`, `docker://<container>`). Output automatically renders in pretty CLI format when run in an interactive terminal, and JSON when piped or written with `-o`.
 
 ```bash
+envdiff compare local ci.json                   # Live machine vs saved snapshot
+envdiff compare local docker://my-app           # Live machine vs running Docker container
 envdiff compare local.json ci.json              # Two snapshots
 envdiff compare local.json ci.json staging.json # Multiple snapshots
-envdiff compare local.json ci.json -o diff.json # Save diff
+envdiff compare local.json ci.json --format md  # Markdown output (cli, md, json)
+envdiff compare local.json ci.json -o diff.json # Save diff to file
 ```
 
 ### `envdiff render`
