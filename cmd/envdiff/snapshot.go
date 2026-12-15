@@ -47,21 +47,14 @@ func init() {
 	snapshotCmd.Flags().StringVarP(&snapshotFile, "file", "f", "envdiff.yaml", "Path to optional config file for custom runtimes")
 }
 
-func runSnapshot(cmd *cobra.Command, args []string) error {
-	// Create snapshot
-	snap := snapshot.New()
-
-	// Optionally load config for custom runtimes and packages
-	var runtimesToProbe []collector.RuntimeDefinition
-	var packageNames []string
-
-	// 1. Add all registered runtimes
+func loadRuntimesAndPackages(configPath string) ([]collector.RuntimeDefinition, []string) {
+	runtimesToProbe := make([]collector.RuntimeDefinition, 0, len(collector.Registry))
 	for _, def := range collector.Registry {
 		runtimesToProbe = append(runtimesToProbe, def)
 	}
 
-	// 2. Add config from file if it exists
-	if cfg, err := config.Load(snapshotFile); err == nil {
+	var packageNames []string
+	if cfg, err := config.Load(configPath); err == nil {
 		packageNames = cfg.Packages
 		for _, custom := range cfg.CustomRuntimes {
 			def, err := collector.NewRuntimeDefinition(custom.Name, custom.Command, custom.VersionRE, custom.Args)
@@ -71,20 +64,32 @@ func runSnapshot(cmd *cobra.Command, args []string) error {
 		}
 	}
 
-	// Run collectors
-	redact := !snapshotNoRedact
+	return runtimesToProbe, packageNames
+}
+
+func collectLocalSnapshot(redact bool, configPath string) (*snapshot.Snapshot, error) {
+	snap := snapshot.New()
+	runtimesToProbe, packageNames := loadRuntimesAndPackages(configPath)
+
 	if err := collector.CollectAll(snap, redact, runtimesToProbe, packageNames); err != nil {
-		return fmt.Errorf("failed to collect environment: %w", err)
+		return nil, fmt.Errorf("failed to collect environment: %w", err)
 	}
 
-	// Compute snapshot ID
 	if err := snap.ComputeID(); err != nil {
-		return fmt.Errorf("failed to compute snapshot ID: %w", err)
+		return nil, fmt.Errorf("failed to compute snapshot ID: %w", err)
+	}
+
+	return snap, nil
+}
+
+func runSnapshot(cmd *cobra.Command, args []string) error {
+	snap, err := collectLocalSnapshot(!snapshotNoRedact, snapshotFile)
+	if err != nil {
+		return err
 	}
 
 	// Format output
 	var output []byte
-	var err error
 
 	switch snapshotFormat {
 	case "json":

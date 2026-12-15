@@ -6,69 +6,178 @@ import (
 	"path/filepath"
 	"strings"
 
+	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/GBerghoff/envdiff/internal/collector"
 	"github.com/GBerghoff/envdiff/internal/diff"
+	"github.com/GBerghoff/envdiff/internal/render"
 	"github.com/GBerghoff/envdiff/internal/snapshot"
 	"github.com/spf13/cobra"
 )
 
+const dockerTargetPrefix = "docker://"
+
 var (
-	compareOutput string
+	compareOutput   string
+	compareFormat   string
+	compareNoRedact bool
+	compareFile     string
 )
 
 var compareCmd = &cobra.Command{
-	Use:   "compare <snapshot1.json> <snapshot2.json> [snapshot3.json...]",
-	Short: "Compare two or more snapshots",
-	Long: `Compare environment snapshots and produce a diff.
+	Use:   "compare <target1> <target2> [target3...]",
+	Short: "Compare two or more environments or snapshots",
+	Long: `Compare environment snapshots or live targets and produce a diff.
+
+Each target can be:
+  • A snapshot JSON file (e.g., ci.json)
+  • local — snapshot the current machine on the fly
+  • docker://<container> — snapshot a running Docker container on the fly
+
+When writing to an interactive terminal, output defaults to pretty CLI format.
+When piped or writing to a file (-o), output defaults to JSON. Use --format to override.
 
 Examples:
-  envdiff compare local.json ci.json              # Compare two snapshots
-  envdiff compare local.json ci.json staging.json # Compare multiple
-  envdiff compare local.json ci.json -o diff.json # Save diff to file`,
+  envdiff compare local ci.json                       # Compare live machine vs snapshot
+  envdiff compare local docker://my-app               # Compare live machine vs Docker container
+  envdiff compare local.json ci.json                  # Compare two snapshot files
+  envdiff compare local.json ci.json --format md      # Output Markdown
+  envdiff compare local.json ci.json -o diff.json     # Save JSON diff to file`,
 	Args: cobra.MinimumNArgs(2),
 	RunE: runCompare,
 }
 
 func init() {
 	compareCmd.Flags().StringVarP(&compareOutput, "output", "o", "", "Output file (default: stdout)")
+	compareCmd.Flags().StringVar(&compareFormat, "format", "", "Output format: cli, md, json (default: cli in TTY, json when piped or using -o)")
+	compareCmd.Flags().BoolVar(&compareNoRedact, "no-redact", false, "Include actual secret values when snapshotting live targets (use with caution)")
+	compareCmd.Flags().StringVarP(&compareFile, "file", "f", "envdiff.yaml", "Path to optional config file for custom runtimes when snapshotting live targets")
 }
 
 func runCompare(cmd *cobra.Command, args []string) error {
-	snapshots := make(map[string]*snapshot.Snapshot)
+	format, err := resolveCompareFormat(compareFormat, compareOutput, isTerminal(os.Stdout))
+	if err != nil {
+		return err
+	}
 
-	// Load all snapshots
-	for _, path := range args {
-		data, err := os.ReadFile(path)
+	snapshots := make(map[string]*snapshot.Snapshot, len(args))
+	redact := !compareNoRedact
+
+	for _, target := range args {
+		name, snap, err := loadSnapshotTarget(target, redact, compareFile)
 		if err != nil {
-			return fmt.Errorf("failed to read %s: %w", path, err)
+			return err
 		}
-
-		snap, err := snapshot.FromJSON(data)
-		if err != nil {
-			return fmt.Errorf("failed to parse %s: %w", path, err)
-		}
-
-		// Use filename (without extension) as node name
-		name := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
 		snapshots[name] = snap
 	}
 
-	// Compare
 	d := diff.Compare(snapshots)
 
-	// Output
-	output, err := d.ToJSON()
-	if err != nil {
-		return fmt.Errorf("failed to format diff: %w", err)
+	var output []byte
+	switch format {
+	case "json":
+		output, err = d.ToJSON()
+		if err != nil {
+			return fmt.Errorf("failed to format diff: %w", err)
+		}
+	case "cli":
+		renderer := render.NewCLI()
+		output = []byte(renderer.RenderDiff(d))
+	case "md":
+		renderer := render.NewMarkdown()
+		output = []byte(renderer.RenderDiff(d))
 	}
 
 	if compareOutput != "" {
+		if format == "cli" {
+			output = []byte(ansi.Strip(string(output)))
+		}
 		if err := os.WriteFile(compareOutput, output, 0600); err != nil {
 			return fmt.Errorf("failed to write output: %w", err)
 		}
 		fmt.Fprintf(os.Stderr, "Diff saved to %s\n", compareOutput)
+	} else if format == "cli" {
+		// Downsample colors for stdout's profile (plain text when piped or NO_COLOR).
+		_, _ = lipgloss.Print(string(output))
 	} else {
 		fmt.Print(string(output))
 	}
 
 	return nil
+}
+
+func loadSnapshotTarget(target string, redact bool, configPath string) (string, *snapshot.Snapshot, error) {
+	if target == "local" {
+		snap, err := collectLocalSnapshot(redact, configPath)
+		if err != nil {
+			return "", nil, fmt.Errorf("failed to snapshot local environment: %w", err)
+		}
+		return "local", snap, nil
+	}
+
+	if strings.HasPrefix(target, dockerTargetPrefix) {
+		container := strings.TrimSpace(strings.TrimPrefix(target, dockerTargetPrefix))
+		if container == "" {
+			return "", nil, fmt.Errorf("invalid docker target %q: container name or ID required", target)
+		}
+
+		runtimesToProbe, _ := loadRuntimesAndPackages(configPath)
+		snap := snapshot.New()
+		dc := &collector.DockerCollector{
+			Container:   container,
+			Redact:      redact,
+			Definitions: runtimesToProbe,
+		}
+		if err := dc.Collect(snap); err != nil {
+			return "", nil, err
+		}
+		if err := snap.ComputeID(); err != nil {
+			return "", nil, fmt.Errorf("failed to compute snapshot ID: %w", err)
+		}
+		return "docker:" + container, snap, nil
+	}
+
+	data, err := os.ReadFile(target)
+	if err != nil {
+		return "", nil, fmt.Errorf("failed to read %s: %w", target, err)
+	}
+
+	snap, err := snapshot.FromJSON(data)
+	if err != nil {
+		return "", nil, fmt.Errorf("failed to parse %s: %w", target, err)
+	}
+
+	name := strings.TrimSuffix(filepath.Base(target), filepath.Ext(target))
+	return name, snap, nil
+}
+
+func resolveCompareFormat(formatFlag, outputFile string, isTTY bool) (string, error) {
+	f := strings.ToLower(strings.TrimSpace(formatFlag))
+	if f == "" {
+		if outputFile != "" {
+			return "json", nil
+		}
+		if isTTY {
+			return "cli", nil
+		}
+		return "json", nil
+	}
+
+	switch f {
+	case "json", "cli":
+		return f, nil
+	case "md", "markdown":
+		return "md", nil
+	default:
+		return "", fmt.Errorf("unknown format: %s (use json, cli, or md)", formatFlag)
+	}
+}
+
+func isTerminal(f *os.File) bool {
+	fi, err := f.Stat()
+	if err != nil {
+		return false
+	}
+	return (fi.Mode() & os.ModeCharDevice) != 0
 }
