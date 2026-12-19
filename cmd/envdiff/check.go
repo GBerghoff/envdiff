@@ -14,9 +14,9 @@ import (
 )
 
 var (
-	checkFile   string
-	checkJSON   bool
-	checkQuiet  bool
+	checkFile  string
+	checkJSON  bool
+	checkQuiet bool
 )
 
 var checkCmd = &cobra.Command{
@@ -82,7 +82,7 @@ func runCheck(cmd *cobra.Command, args []string) error {
 	if checkQuiet {
 		// Silent mode - just return exit code
 		if report.Failed > 0 {
-			os.Exit(1)
+			exitFunc(1)
 		}
 		return nil
 	}
@@ -98,7 +98,7 @@ func runCheck(cmd *cobra.Command, args []string) error {
 	}
 
 	if report.Failed > 0 {
-		os.Exit(1)
+		exitFunc(1)
 	}
 
 	return nil

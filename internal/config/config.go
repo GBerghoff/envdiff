@@ -8,16 +8,16 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// Config represents the envdiff.yaml configuration file
+// Config represents the envdiff.yaml configuration file.
 type Config struct {
-	Runtime        map[string]string   `yaml:"runtime"`
-	Env            EnvConfig           `yaml:"env"`
-	Packages       []string            `yaml:"packages,omitempty"`
+	Runtime        map[string]string     `yaml:"runtime"`
+	Env            EnvConfig             `yaml:"env"`
+	Packages       []string              `yaml:"packages,omitempty"`
 	CustomRuntimes []CustomRuntimeConfig `yaml:"custom_runtimes,omitempty"`
-	Fix            map[string]FixConfig `yaml:"fix,omitempty"`
+	Fix            map[string]FixConfig  `yaml:"fix,omitempty"`
 }
 
-// CustomRuntimeConfig defines a project-specific tool to probe
+// CustomRuntimeConfig defines a project-specific tool to probe.
 type CustomRuntimeConfig struct {
 	Name      string   `yaml:"name"`
 	Command   string   `yaml:"command"`
@@ -25,20 +25,20 @@ type CustomRuntimeConfig struct {
 	VersionRE string   `yaml:"regex"`
 }
 
-// EnvConfig holds environment variable requirements
+// EnvConfig holds environment variable requirements.
 type EnvConfig struct {
 	Required []string          `yaml:"required,omitempty"`
 	Expected map[string]string `yaml:"expected,omitempty"`
 	Ignore   []string          `yaml:"ignore,omitempty"`
 }
 
-// FixConfig holds remediation hints
+// FixConfig holds remediation hints.
 type FixConfig struct {
 	Missing      string `yaml:"missing,omitempty"`
 	WrongVersion string `yaml:"wrong_version,omitempty"`
 }
 
-// Load loads configuration from a YAML file
+// Load reads and parses configuration from a YAML file.
 func Load(path string) (*Config, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -53,7 +53,7 @@ func Load(path string) (*Config, error) {
 	return &cfg, nil
 }
 
-// DefaultConfig returns a sensible default configuration
+// DefaultConfig returns a sensible default configuration.
 func DefaultConfig() *Config {
 	return &Config{
 		Runtime: map[string]string{
@@ -87,7 +87,7 @@ func DefaultConfig() *Config {
 	}
 }
 
-// ToYAML serializes the config to YAML
+// ToYAML serializes the config to YAML.
 func (c *Config) ToYAML() ([]byte, error) {
 	return yaml.Marshal(c)
 }
@@ -105,7 +105,7 @@ func (c *Config) GetRequiredRuntimes() map[string]bool {
 	return required
 }
 
-// Template returns a commented YAML template
+// Template returns a commented YAML template for envdiff.yaml.
 func Template() string {
 	return `# envdiff.yaml - Environment requirements
 # Run 'envdiff check' to validate your environment against these requirements

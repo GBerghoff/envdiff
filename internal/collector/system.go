@@ -2,8 +2,8 @@ package collector
 
 import (
 	"bufio"
+	"math"
 	"os"
-	"os/exec"
 	"runtime"
 	"strconv"
 	"strings"
@@ -11,10 +11,16 @@ import (
 	"github.com/GBerghoff/envdiff/internal/snapshot"
 )
 
-// SystemCollector gathers OS and hardware information
-type SystemCollector struct{}
+// SystemCollector gathers OS and hardware information.
+type SystemCollector struct {
+	goos          string
+	osReleasePath string
+	meminfoPath   string
+	runCommand    func(name string, args ...string) ([]byte, error)
+	windowsMemory func() int
+}
 
-// Collect gathers system information
+// Collect populates snap with OS, kernel, CPU, and memory metadata.
 func (c *SystemCollector) Collect(snap *snapshot.Snapshot) error {
 	hostname, err := os.Hostname()
 	if err != nil {
@@ -22,24 +28,32 @@ func (c *SystemCollector) Collect(snap *snapshot.Snapshot) error {
 	}
 	snap.Hostname = hostname
 	snap.System.Hostname = hostname
-	snap.System.OS = runtime.GOOS
+	snap.System.OS = c.targetGOOS()
 	snap.System.Arch = runtime.GOARCH
 	snap.System.CPUCores = runtime.NumCPU()
-
-	// Get OS version
 	snap.System.OSVersion = c.getOSVersion()
-
-	// Get kernel version
 	snap.System.Kernel = c.getKernel()
-
-	// Get memory
 	snap.System.MemoryGB = c.getMemoryGB()
 
 	return nil
 }
 
+func (c *SystemCollector) targetGOOS() string {
+	if c.goos != "" {
+		return c.goos
+	}
+	return runtime.GOOS
+}
+
+func (c *SystemCollector) execOutput(name string, args ...string) ([]byte, error) {
+	if c.runCommand != nil {
+		return c.runCommand(name, args...)
+	}
+	return defaultRunCommand(name, args...)
+}
+
 func (c *SystemCollector) getOSVersion() string {
-	switch runtime.GOOS {
+	switch c.targetGOOS() {
 	case "linux":
 		return c.getLinuxOSVersion()
 	case "darwin":
@@ -47,13 +61,16 @@ func (c *SystemCollector) getOSVersion() string {
 	case "windows":
 		return c.getWindowsVersion()
 	default:
-		return runtime.GOOS
+		return c.targetGOOS()
 	}
 }
 
 func (c *SystemCollector) getLinuxOSVersion() string {
-	// Try /etc/os-release first
-	file, err := os.Open("/etc/os-release")
+	path := c.osReleasePath
+	if path == "" {
+		path = "/etc/os-release"
+	}
+	file, err := os.Open(path)
 	if err != nil {
 		return "Linux"
 	}
@@ -75,7 +92,7 @@ func (c *SystemCollector) getLinuxOSVersion() string {
 }
 
 func (c *SystemCollector) getMacOSVersion() string {
-	out, err := exec.Command("sw_vers", "-productVersion").Output()
+	out, err := c.execOutput("sw_vers", "-productVersion")
 	if err != nil {
 		return "macOS"
 	}
@@ -83,7 +100,7 @@ func (c *SystemCollector) getMacOSVersion() string {
 }
 
 func (c *SystemCollector) getWindowsVersion() string {
-	out, err := exec.Command("cmd", "/c", "ver").Output()
+	out, err := c.execOutput("cmd", "/c", "ver")
 	if err != nil {
 		return "Windows"
 	}
@@ -91,7 +108,7 @@ func (c *SystemCollector) getWindowsVersion() string {
 }
 
 func (c *SystemCollector) getKernel() string {
-	out, err := exec.Command("uname", "-r").Output()
+	out, err := c.execOutput("uname", "-r")
 	if err != nil {
 		return ""
 	}
@@ -99,18 +116,27 @@ func (c *SystemCollector) getKernel() string {
 }
 
 func (c *SystemCollector) getMemoryGB() int {
-	switch runtime.GOOS {
+	switch c.targetGOOS() {
 	case "linux":
 		return c.getLinuxMemory()
 	case "darwin":
 		return c.getMacMemory()
+	case "windows":
+		if c.windowsMemory != nil {
+			return c.windowsMemory()
+		}
+		return getWindowsMemoryGB()
 	default:
 		return 0
 	}
 }
 
 func (c *SystemCollector) getLinuxMemory() int {
-	file, err := os.Open("/proc/meminfo")
+	path := c.meminfoPath
+	if path == "" {
+		path = "/proc/meminfo"
+	}
+	file, err := os.Open(path)
 	if err != nil {
 		return 0
 	}
@@ -123,9 +149,9 @@ func (c *SystemCollector) getLinuxMemory() int {
 			// Format: "MemTotal:       16384000 kB"
 			fields := strings.Fields(line)
 			if len(fields) >= 2 {
-				kb, err := strconv.ParseInt(fields[1], 10, 64)
+				kb, err := strconv.ParseUint(fields[1], 10, 64)
 				if err == nil {
-					return int(kb / 1024 / 1024) // Convert KB to GB
+					return bytesToGB(kb * 1024)
 				}
 			}
 		}
@@ -134,13 +160,31 @@ func (c *SystemCollector) getLinuxMemory() int {
 }
 
 func (c *SystemCollector) getMacMemory() int {
-	out, err := exec.Command("sysctl", "-n", "hw.memsize").Output()
+	out, err := c.execOutput("sysctl", "-n", "hw.memsize")
 	if err != nil {
 		return 0
 	}
-	bytes, err := strconv.ParseInt(strings.TrimSpace(string(out)), 10, 64)
+	totalBytes, err := strconv.ParseUint(strings.TrimSpace(string(out)), 10, 64)
 	if err != nil {
 		return 0
 	}
-	return int(bytes / 1024 / 1024 / 1024) // Convert bytes to GB
+	return bytesToGB(totalBytes)
+}
+
+func bytesToGB(totalBytes uint64) int {
+	const bytesPerGB = 1024 * 1024 * 1024
+	if totalBytes == 0 {
+		return 0
+	}
+	gb := totalBytes / bytesPerGB
+	if totalBytes%bytesPerGB >= bytesPerGB/2 {
+		gb++
+	}
+	if gb == 0 {
+		return 1
+	}
+	if gb > math.MaxInt {
+		return math.MaxInt
+	}
+	return int(gb)
 }

@@ -23,6 +23,7 @@ var (
 	compareFormat   string
 	compareNoRedact bool
 	compareFile     string
+	dockerRunner    collector.DockerCommandRunner
 )
 
 var compareCmd = &cobra.Command{
@@ -128,6 +129,7 @@ func loadSnapshotTarget(target string, redact bool, configPath string) (string, 
 			Container:   container,
 			Redact:      redact,
 			Definitions: runtimesToProbe,
+			Runner:      dockerRunner,
 		}
 		if err := dc.Collect(snap); err != nil {
 			return "", nil, err

@@ -9,7 +9,7 @@ import (
 	"github.com/GBerghoff/envdiff/internal/snapshot"
 )
 
-// RuntimeDefinition defines how to detect a runtime/CLI tool
+// RuntimeDefinition describes how to detect a runtime or CLI tool version.
 type RuntimeDefinition struct {
 	Name      string
 	Command   string
@@ -17,15 +17,15 @@ type RuntimeDefinition struct {
 	VersionRE *regexp.Regexp
 }
 
-// Registry stores all registered runtime definitions
+// Registry stores registered runtime definitions keyed by name.
 var Registry = map[string]RuntimeDefinition{}
 
-// RegisterRuntime adds a new runtime definition to the registry
+// RegisterRuntime adds or replaces a runtime definition in Registry.
 func RegisterRuntime(def RuntimeDefinition) {
 	Registry[def.Name] = def
 }
 
-// NewRuntimeDefinition creates a runtime definition from strings (useful for config)
+// NewRuntimeDefinition compiles regex and returns a RuntimeDefinition.
 func NewRuntimeDefinition(name, command, regex string, args []string) (RuntimeDefinition, error) {
 	re, err := regexp.Compile(regex)
 	if err != nil {
@@ -163,19 +163,19 @@ func init() {
 	}
 }
 
-// RuntimeCollector detects installed runtimes and CLI tools
+// RuntimeCollector detects installed runtimes and CLI tools.
 type RuntimeCollector struct {
 	Definitions []RuntimeDefinition
 }
 
-// Collect gathers runtime information using parallel detection
+// Collect probes configured or registered runtimes concurrently and populates snap.
 func (c *RuntimeCollector) Collect(snap *snapshot.Snapshot) error {
 	var waitGroup sync.WaitGroup
 	var mutex sync.Mutex
 
 	defs := c.Definitions
 	if len(defs) == 0 {
-		// Use all registered runtimes if none specified
+		defs = make([]RuntimeDefinition, 0, len(Registry))
 		for _, def := range Registry {
 			defs = append(defs, def)
 		}

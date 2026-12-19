@@ -30,10 +30,10 @@ var secretPatterns = []*regexp.Regexp{
 	regexp.MustCompile(`(?i)cert`),
 }
 
-// RedactedValue is the placeholder for redacted secrets
+// RedactedValue is the placeholder substituted for redacted secret values.
 const RedactedValue = "[REDACTED]"
 
-// IsSecret checks if an environment variable name looks like a secret
+// IsSecret reports whether an environment variable name matches a secret pattern.
 func IsSecret(name string) bool {
 	for _, pattern := range secretPatterns {
 		if pattern.MatchString(name) {
@@ -43,7 +43,7 @@ func IsSecret(name string) bool {
 	return false
 }
 
-// RedactEnv takes a map of environment variables and redacts secret values
+// RedactEnv returns a copy of env with secret variable values replaced by RedactedValue.
 func RedactEnv(env map[string]string) map[string]string {
 	result := make(map[string]string, len(env))
 	for k, v := range env {
@@ -56,7 +56,7 @@ func RedactEnv(env map[string]string) map[string]string {
 	return result
 }
 
-// IsRedacted checks if a value is the redacted placeholder
+// IsRedacted reports whether value equals RedactedValue after trimming whitespace.
 func IsRedacted(value string) bool {
 	return strings.TrimSpace(value) == RedactedValue
 }

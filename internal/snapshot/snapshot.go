@@ -12,13 +12,13 @@ import (
 // SchemaVersion is the current schema version for snapshots and diffs.
 const SchemaVersion = "1"
 
-// RuntimeInfo holds version and path for a single runtime/CLI tool
+// RuntimeInfo holds version and path metadata for a detected runtime or CLI tool.
 type RuntimeInfo struct {
 	Version string `json:"version"`
 	Path    string `json:"path"`
 }
 
-// SystemInfo contains OS and hardware information
+// SystemInfo contains OS and hardware metadata.
 type SystemInfo struct {
 	OS        string `json:"os"`
 	OSVersion string `json:"os_version"`
@@ -29,33 +29,33 @@ type SystemInfo struct {
 	Hostname  string `json:"hostname"`
 }
 
-// PackageInfo contains package manager and installed packages
+// PackageInfo contains the detected package manager and installed package versions.
 type PackageInfo struct {
 	Manager string            `json:"manager"`
 	Items   map[string]string `json:"items"`
 }
 
-// NetworkInfo contains network-related information
+// NetworkInfo contains host mappings and listening TCP ports.
 type NetworkInfo struct {
 	Hosts          map[string]string `json:"hosts"`
 	ListeningPorts []int             `json:"listening_ports"`
 }
 
-// Snapshot represents a complete environment snapshot
+// Snapshot represents a complete environment snapshot.
 type Snapshot struct {
-	SchemaVersion string                   `json:"schema_version"`
-	SnapshotID    string                   `json:"snapshot_id"`
-	Timestamp     string                   `json:"timestamp"`
-	Hostname      string                   `json:"hostname"`
-	CollectedVia  string                   `json:"collected_via"`
-	System        SystemInfo               `json:"system"`
-	Runtime       map[string]*RuntimeInfo  `json:"runtime"`
-	Env           map[string]string        `json:"env"`
-	Packages      *PackageInfo             `json:"packages,omitempty"`
-	Network       *NetworkInfo             `json:"network,omitempty"`
+	SchemaVersion string                  `json:"schema_version"`
+	SnapshotID    string                  `json:"snapshot_id"`
+	Timestamp     string                  `json:"timestamp"`
+	Hostname      string                  `json:"hostname"`
+	CollectedVia  string                  `json:"collected_via"`
+	System        SystemInfo              `json:"system"`
+	Runtime       map[string]*RuntimeInfo `json:"runtime"`
+	Env           map[string]string       `json:"env"`
+	Packages      *PackageInfo            `json:"packages,omitempty"`
+	Network       *NetworkInfo            `json:"network,omitempty"`
 }
 
-// New creates a new Snapshot with default values
+// New creates a Snapshot initialized with default metadata and empty maps.
 func New() *Snapshot {
 	return &Snapshot{
 		SchemaVersion: SchemaVersion,
@@ -66,7 +66,7 @@ func New() *Snapshot {
 	}
 }
 
-// ComputeID generates the snapshot_id from content hash
+// ComputeID populates SnapshotID from a SHA-256 content hash of the snapshot.
 func (s *Snapshot) ComputeID() error {
 	// Temporarily clear the ID to get consistent hash
 	s.SnapshotID = ""
@@ -79,12 +79,12 @@ func (s *Snapshot) ComputeID() error {
 	return nil
 }
 
-// ToJSON serializes the snapshot to JSON
+// ToJSON serializes the snapshot to indented JSON.
 func (s *Snapshot) ToJSON() ([]byte, error) {
 	return json.MarshalIndent(s, "", "  ")
 }
 
-// FromJSON deserializes a snapshot from JSON
+// FromJSON deserializes a snapshot from JSON.
 func FromJSON(data []byte) (*Snapshot, error) {
 	var s Snapshot
 	if err := json.Unmarshal(data, &s); err != nil {

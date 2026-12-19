@@ -9,12 +9,15 @@ import (
 	"github.com/GBerghoff/envdiff/internal/snapshot"
 )
 
-// PackageCollector gathers information about installed system packages
+// PackageCollector gathers versions of requested system packages.
 type PackageCollector struct {
 	PackageNames []string
+	goos         string
+	lookPath     func(file string) (string, error)
+	runCommand   func(name string, args ...string) ([]byte, error)
 }
 
-// Collect gathers package information
+// Collect populates snap with installed versions of the configured packages.
 func (c *PackageCollector) Collect(snap *snapshot.Snapshot) error {
 	if len(c.PackageNames) == 0 {
 		return nil
@@ -50,20 +53,43 @@ func (c *PackageCollector) Collect(snap *snapshot.Snapshot) error {
 	return nil
 }
 
+func (c *PackageCollector) targetGOOS() string {
+	if c.goos != "" {
+		return c.goos
+	}
+	return runtime.GOOS
+}
+
+func (c *PackageCollector) hasBinary(file string) bool {
+	if c.lookPath != nil {
+		_, err := c.lookPath(file)
+		return err == nil
+	}
+	_, err := exec.LookPath(file)
+	return err == nil
+}
+
+func (c *PackageCollector) execOutput(name string, args ...string) ([]byte, error) {
+	if c.runCommand != nil {
+		return c.runCommand(name, args...)
+	}
+	return defaultRunCommand(name, args...)
+}
+
 func (c *PackageCollector) detectManager() string {
-	switch runtime.GOOS {
+	switch c.targetGOOS() {
 	case "darwin":
-		if _, err := exec.LookPath("brew"); err == nil {
+		if c.hasBinary("brew") {
 			return "brew"
 		}
 	case "linux":
-		if _, err := exec.LookPath("apt-get"); err == nil {
+		if c.hasBinary("apt-get") {
 			return "apt"
 		}
-		if _, err := exec.LookPath("dnf"); err == nil {
+		if c.hasBinary("dnf") {
 			return "dnf"
 		}
-		if _, err := exec.LookPath("yum"); err == nil {
+		if c.hasBinary("yum") {
 			return "yum"
 		}
 	}
@@ -71,26 +97,26 @@ func (c *PackageCollector) detectManager() string {
 }
 
 func (c *PackageCollector) checkPackage(manager, name string) string {
-	var cmd *exec.Cmd
+	var out []byte
+	var err error
+
 	switch manager {
 	case "brew":
-		cmd = exec.Command("brew", "list", "--versions", name)
+		out, err = c.execOutput("brew", "list", "--versions", name)
 	case "apt":
-		cmd = exec.Command("dpkg-query", "-W", "-f=${Version}", name)
+		out, err = c.execOutput("dpkg-query", "-W", "-f=${Version}", name)
 	case "dnf", "yum":
-		cmd = exec.Command("rpm", "-q", "--queryformat", "%{VERSION}", name)
+		out, err = c.execOutput("rpm", "-q", "--queryformat", "%{VERSION}", name)
 	default:
 		return ""
 	}
 
-	out, err := cmd.Output()
 	if err != nil {
-		return "" // Not installed or error
+		return ""
 	}
 
 	version := strings.TrimSpace(string(out))
 	if manager == "brew" && version != "" {
-		// brew list --versions returns "pkgname version"
 		parts := strings.Fields(version)
 		if len(parts) >= 2 {
 			version = parts[1]
@@ -98,7 +124,7 @@ func (c *PackageCollector) checkPackage(manager, name string) string {
 	}
 
 	if version == "" {
-		return "installed" // Fallback if we can't get version but command succeeded
+		return "installed"
 	}
 
 	return version

@@ -7,7 +7,7 @@ import (
 	"github.com/GBerghoff/envdiff/internal/snapshot"
 )
 
-// Compare compares multiple snapshots and produces a Diff
+// Compare compares multiple snapshots and produces a Diff.
 func Compare(snapshots map[string]*snapshot.Snapshot) *Diff {
 	result := New()
 

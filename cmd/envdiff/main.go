@@ -1,3 +1,4 @@
+// Command envdiff captures, compares, and validates environment snapshots.
 package main
 
 import (
@@ -7,7 +8,10 @@ import (
 	"github.com/spf13/cobra"
 )
 
-var version = "dev"
+var (
+	version  = "dev"
+	exitFunc = os.Exit
+)
 
 var rootCmd = &cobra.Command{
 	Use:   "envdiff",
@@ -25,7 +29,7 @@ Primary use cases:
 func main() {
 	if err := rootCmd.Execute(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		exitFunc(1)
 	}
 }
 
