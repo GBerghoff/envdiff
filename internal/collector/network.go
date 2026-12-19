@@ -3,7 +3,6 @@ package collector
 import (
 	"bufio"
 	"os"
-	"os/exec"
 	"regexp"
 	"runtime"
 	"strconv"
@@ -12,10 +11,14 @@ import (
 	"github.com/GBerghoff/envdiff/internal/snapshot"
 )
 
-// NetworkCollector gathers network-related information
-type NetworkCollector struct{}
+// NetworkCollector gathers host mappings and listening TCP ports.
+type NetworkCollector struct {
+	goos       string
+	hostsPath  string
+	runCommand func(name string, args ...string) ([]byte, error)
+}
 
-// Collect gathers network information
+// Collect populates snap with network host mappings and listening ports.
 func (c *NetworkCollector) Collect(snap *snapshot.Snapshot) error {
 	snap.Network = &snapshot.NetworkInfo{
 		Hosts:          c.getHosts(),
@@ -24,10 +27,29 @@ func (c *NetworkCollector) Collect(snap *snapshot.Snapshot) error {
 	return nil
 }
 
+func (c *NetworkCollector) targetGOOS() string {
+	if c.goos != "" {
+		return c.goos
+	}
+	return runtime.GOOS
+}
+
+func (c *NetworkCollector) execOutput(name string, args ...string) ([]byte, error) {
+	if c.runCommand != nil {
+		return c.runCommand(name, args...)
+	}
+	return defaultRunCommand(name, args...)
+}
+
 func (c *NetworkCollector) getHosts() map[string]string {
 	hosts := make(map[string]string)
 
-	file, err := os.Open("/etc/hosts")
+	path := c.hostsPath
+	if path == "" {
+		path = "/etc/hosts"
+	}
+
+	file, err := os.Open(path)
 	if err != nil {
 		return hosts
 	}
@@ -36,7 +58,6 @@ func (c *NetworkCollector) getHosts() map[string]string {
 	scanner := bufio.NewScanner(file)
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())
-		// Skip comments and empty lines
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue
 		}
@@ -45,7 +66,6 @@ func (c *NetworkCollector) getHosts() map[string]string {
 		if len(fields) >= 2 {
 			ip := fields[0]
 			for _, hostname := range fields[1:] {
-				// Skip comments at end of line
 				if strings.HasPrefix(hostname, "#") {
 					break
 				}
@@ -58,7 +78,7 @@ func (c *NetworkCollector) getHosts() map[string]string {
 }
 
 func (c *NetworkCollector) getListeningPorts() []int {
-	switch runtime.GOOS {
+	switch c.targetGOOS() {
 	case "linux":
 		return c.getLinuxListeningPorts()
 	case "darwin":
@@ -71,16 +91,15 @@ func (c *NetworkCollector) getListeningPorts() []int {
 func (c *NetworkCollector) getLinuxListeningPorts() []int {
 	var ports []int
 
-	// Try ss first, fall back to netstat
-	out, err := exec.Command("ss", "-tlnp").Output()
+	// Try ss first, fall back to netstat.
+	out, err := c.execOutput("ss", "-tlnp")
 	if err != nil {
-		out, err = exec.Command("netstat", "-tlnp").Output()
+		out, err = c.execOutput("netstat", "-tlnp")
 		if err != nil {
 			return ports
 		}
 	}
 
-	// Parse output for listening ports
 	// ss format: "LISTEN  0  128  0.0.0.0:22  ..."
 	// netstat format: "tcp  0  0  0.0.0.0:22  0.0.0.0:*  LISTEN  ..."
 	portRE := regexp.MustCompile(`:(\d+)\s`)
@@ -102,13 +121,12 @@ func (c *NetworkCollector) getLinuxListeningPorts() []int {
 func (c *NetworkCollector) getMacListeningPorts() []int {
 	var ports []int
 
-	out, err := exec.Command("lsof", "-iTCP", "-sTCP:LISTEN", "-nP").Output()
+	out, err := c.execOutput("lsof", "-iTCP", "-sTCP:LISTEN", "-nP")
 	if err != nil {
 		return ports
 	}
 
-	// Parse lsof output
-	// Format: "node    12345  user  ...  TCP *:3000 (LISTEN)"
+	// lsof format: "node    12345  user  ...  TCP *:3000 (LISTEN)"
 	portRE := regexp.MustCompile(`:(\d+)\s+\(LISTEN\)`)
 
 	seen := make(map[int]bool)

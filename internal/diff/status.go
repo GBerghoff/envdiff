@@ -5,7 +5,10 @@ type FieldStatus string
 
 // Field status constants for diff comparisons.
 const (
-	StatusEqual     FieldStatus = "equal"
+	// StatusEqual indicates all compared nodes share the same field value.
+	StatusEqual FieldStatus = "equal"
+	// StatusDifferent indicates at least one node differs for the field.
 	StatusDifferent FieldStatus = "different"
-	StatusRedacted  FieldStatus = "redacted"
+	// StatusRedacted indicates the field contains redacted secret values.
+	StatusRedacted FieldStatus = "redacted"
 )

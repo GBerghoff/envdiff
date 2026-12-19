@@ -202,4 +202,3 @@ func TestTemplate(t *testing.T) {
 		t.Error("Template should contain env section")
 	}
 }
-

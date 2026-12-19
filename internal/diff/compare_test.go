@@ -98,7 +98,7 @@ func TestCompare_TwoDifferentSnapshots(t *testing.T) {
 
 func TestCompare_MissingRuntime(t *testing.T) {
 	snap1 := &snapshot.Snapshot{
-		System:  snapshot.SystemInfo{},
+		System: snapshot.SystemInfo{},
 		Runtime: map[string]*snapshot.RuntimeInfo{
 			"go": {Version: "1.22.0", Path: "/usr/bin/go"},
 		},
@@ -129,7 +129,7 @@ func TestCompare_MissingRuntime(t *testing.T) {
 
 func TestCompare_RedactedEnvVars(t *testing.T) {
 	snap1 := &snapshot.Snapshot{
-		System: snapshot.SystemInfo{},
+		System:  snapshot.SystemInfo{},
 		Runtime: map[string]*snapshot.RuntimeInfo{},
 		Env: map[string]string{
 			"API_KEY": "[REDACTED]",
@@ -137,7 +137,7 @@ func TestCompare_RedactedEnvVars(t *testing.T) {
 	}
 
 	snap2 := &snapshot.Snapshot{
-		System: snapshot.SystemInfo{},
+		System:  snapshot.SystemInfo{},
 		Runtime: map[string]*snapshot.RuntimeInfo{},
 		Env: map[string]string{
 			"API_KEY": "[REDACTED]",
@@ -240,5 +240,43 @@ func TestCalculateMajority_TiedValues(t *testing.T) {
 
 	if majority != nil {
 		t.Errorf("majority = %v, want nil for tied values", majority)
+	}
+}
+
+func TestCompare_Packages(t *testing.T) {
+	snapshots := map[string]*snapshot.Snapshot{
+		"local": {
+			Runtime: map[string]*snapshot.RuntimeInfo{},
+			Env:     map[string]string{},
+			Packages: &snapshot.PackageInfo{
+				Manager: "apt",
+				Items: map[string]string{
+					"git":  "2.43.0",
+					"curl": "8.5.0",
+				},
+			},
+		},
+		"ci": {
+			Runtime: map[string]*snapshot.RuntimeInfo{},
+			Env:     map[string]string{},
+			Packages: &snapshot.PackageInfo{
+				Manager: "apt",
+				Items: map[string]string{
+					"git": "2.43.0",
+				},
+			},
+		},
+		"minimal": {
+			Runtime: map[string]*snapshot.RuntimeInfo{},
+			Env:     map[string]string{},
+		},
+	}
+
+	result := Compare(snapshots)
+	if result.Diffs["package"]["git"].Status != StatusDifferent {
+		t.Errorf("git Status = %q, want %q when missing on minimal node", result.Diffs["package"]["git"].Status, StatusDifferent)
+	}
+	if result.Diffs["package"]["curl"].NodeValues["ci"] != nil {
+		t.Errorf("ci curl = %v, want nil", result.Diffs["package"]["curl"].NodeValues["ci"])
 	}
 }

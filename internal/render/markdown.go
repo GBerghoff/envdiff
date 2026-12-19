@@ -10,15 +10,15 @@ import (
 	"github.com/GBerghoff/envdiff/internal/snapshot"
 )
 
-// MarkdownRenderer renders output as Markdown
+// MarkdownRenderer renders snapshots and diffs as Markdown.
 type MarkdownRenderer struct{}
 
-// NewMarkdown creates a new Markdown renderer
+// NewMarkdown creates a new Markdown renderer.
 func NewMarkdown() *MarkdownRenderer {
 	return &MarkdownRenderer{}
 }
 
-// RenderSnapshot renders a snapshot as Markdown
+// RenderSnapshot renders a snapshot as Markdown.
 func (r *MarkdownRenderer) RenderSnapshot(s *snapshot.Snapshot) string {
 	var b strings.Builder
 
@@ -82,7 +82,7 @@ func (r *MarkdownRenderer) RenderSnapshot(s *snapshot.Snapshot) string {
 	return b.String()
 }
 
-// RenderDiff renders a diff as Markdown
+// RenderDiff renders a diff as Markdown.
 func (r *MarkdownRenderer) RenderDiff(d *diff.Diff) string {
 	var b strings.Builder
 

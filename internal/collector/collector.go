@@ -3,31 +3,37 @@
 package collector
 
 import (
+	"os/exec"
+
 	"github.com/GBerghoff/envdiff/internal/snapshot"
 )
 
-// Collector is the interface for all environment collectors
+// Collector gathers a category of environment data into a snapshot.
 type Collector interface {
 	Collect(snap *snapshot.Snapshot) error
 }
 
-// CollectAll runs all collectors and populates the snapshot
+func defaultRunCommand(name string, args ...string) ([]byte, error) {
+	return exec.Command(name, args...).Output()
+}
+
+// CollectAll runs all local collectors and populates snap.
 func CollectAll(snap *snapshot.Snapshot, redact bool, customRuntimes []RuntimeDefinition, packageNames []string) error {
-	collectors := []Collector{
+	runCollectors(snap, []Collector{
 		&SystemCollector{},
 		&RuntimeCollector{Definitions: customRuntimes},
 		&EnvCollector{Redact: redact},
 		&NetworkCollector{},
 		&PackageCollector{PackageNames: packageNames},
-	}
+	})
+	return nil
+}
 
+func runCollectors(snap *snapshot.Snapshot, collectors []Collector) {
 	for _, c := range collectors {
 		if err := c.Collect(snap); err != nil {
-			// Log error but continue with other collectors
-			// We want partial snapshots rather than failing completely
+			// Continue with remaining collectors so partial snapshots succeed.
 			continue
 		}
 	}
-
-	return nil
 }

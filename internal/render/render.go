@@ -7,7 +7,7 @@ import (
 	"github.com/GBerghoff/envdiff/internal/snapshot"
 )
 
-// Renderer is the interface for output renderers
+// Renderer formats snapshots and diffs for display.
 type Renderer interface {
 	RenderSnapshot(s *snapshot.Snapshot) string
 	RenderDiff(d *diff.Diff) string

@@ -7,14 +7,14 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/Masterminds/semver/v3"
 	"github.com/GBerghoff/envdiff/internal/config"
 	"github.com/GBerghoff/envdiff/internal/snapshot"
+	"github.com/Masterminds/semver/v3"
 )
 
-// Result represents a single check result
+// Result represents a single check result.
 type Result struct {
-	Category string      `json:"category"` // "runtime" or "env"
+	Category string      `json:"category"` // "runtime", "env", or "package"
 	Name     string      `json:"name"`
 	Status   CheckStatus `json:"status"`
 	Message  string      `json:"message"`
@@ -23,7 +23,7 @@ type Result struct {
 	FixHint  string      `json:"fix_hint,omitempty"`
 }
 
-// Report contains all check results
+// Report contains all check results and summary counts.
 type Report struct {
 	Results []Result `json:"results"`
 	Passed  int      `json:"passed"`
@@ -31,7 +31,7 @@ type Report struct {
 	Warned  int      `json:"warned"`
 }
 
-// Check validates a snapshot against a configuration
+// Check validates a snapshot against a configuration.
 func Check(snap *snapshot.Snapshot, cfg *config.Config) *Report {
 	report := &Report{
 		Results: []Result{},
@@ -250,7 +250,7 @@ func normalizeVersion(v string) string {
 	return v
 }
 
-// ShouldIgnore checks if an environment variable should be ignored
+// ShouldIgnore reports whether an environment variable name matches any ignore pattern.
 func ShouldIgnore(name string, patterns []string) bool {
 	for _, pattern := range patterns {
 		if matchesPattern(name, pattern) {

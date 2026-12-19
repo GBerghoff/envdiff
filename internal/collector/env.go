@@ -8,12 +8,12 @@ import (
 	"github.com/GBerghoff/envdiff/internal/snapshot"
 )
 
-// EnvCollector gathers environment variables
+// EnvCollector gathers environment variables from the current process.
 type EnvCollector struct {
 	Redact bool
 }
 
-// Collect gathers environment variables
+// Collect populates snap with environment variables, redacting secrets when Redact is true.
 func (c *EnvCollector) Collect(snap *snapshot.Snapshot) error {
 	env := make(map[string]string)
 

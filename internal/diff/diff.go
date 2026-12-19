@@ -7,7 +7,7 @@ import (
 	"github.com/GBerghoff/envdiff/internal/snapshot"
 )
 
-// FieldDiff represents the diff status for a single field
+// FieldDiff represents the diff status for a single field.
 type FieldDiff struct {
 	Status     FieldStatus    `json:"status"`
 	NodeValues map[string]any `json:"values"` // values keyed by node name
@@ -15,7 +15,7 @@ type FieldDiff struct {
 	Outliers   []string       `json:"outliers,omitempty"`
 }
 
-// Summary contains diff statistics
+// Summary contains diff statistics.
 type Summary struct {
 	TotalNodes      int `json:"total_nodes"`
 	SuccessfulNodes int `json:"successful_nodes"`
@@ -26,18 +26,18 @@ type Summary struct {
 	Redacted        int `json:"redacted"`
 }
 
-// Diff represents a comparison between multiple snapshots
+// Diff represents a comparison between multiple snapshots.
 type Diff struct {
-	SchemaVersion string                        `json:"schema_version"`
-	GeneratedAt   string                        `json:"generated_at"`
-	Nodes         []string                      `json:"nodes"`
-	Errors        map[string]string             `json:"errors"`
-	Summary       Summary                       `json:"summary"`
+	SchemaVersion string                           `json:"schema_version"`
+	GeneratedAt   string                           `json:"generated_at"`
+	Nodes         []string                         `json:"nodes"`
+	Errors        map[string]string                `json:"errors"`
+	Summary       Summary                          `json:"summary"`
 	Diffs         map[string]map[string]*FieldDiff `json:"diffs"`
-	Snapshots     map[string]*snapshot.Snapshot `json:"snapshots"`
+	Snapshots     map[string]*snapshot.Snapshot    `json:"snapshots"`
 }
 
-// New creates a new Diff
+// New creates an initialized Diff.
 func New() *Diff {
 	return &Diff{
 		SchemaVersion: snapshot.SchemaVersion,
@@ -49,12 +49,12 @@ func New() *Diff {
 	}
 }
 
-// ToJSON serializes the diff to JSON
+// ToJSON serializes the diff to indented JSON.
 func (d *Diff) ToJSON() ([]byte, error) {
 	return json.MarshalIndent(d, "", "  ")
 }
 
-// FromJSON deserializes a diff from JSON
+// FromJSON deserializes a diff from JSON.
 func FromJSON(data []byte) (*Diff, error) {
 	var d Diff
 	if err := json.Unmarshal(data, &d); err != nil {
