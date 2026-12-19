@@ -478,8 +478,8 @@ func TestRunCheck(t *testing.T) {
 
 	// 4. Passing config in CLI, JSON, and quiet modes.
 	t.Setenv("ENVDIFF_TEST_REQUIRED_VAR", "ok")
-	passCfg := filepath.Join(dir, "pass.yaml")
-	passYAML := `runtime:
+	okCfg := filepath.Join(dir, "ok.yaml")
+	okYAML := `runtime:
   go: "*"
 custom_runtimes:
   - name: custom-go-check
@@ -490,10 +490,10 @@ env:
   required:
     - ENVDIFF_TEST_REQUIRED_VAR
 `
-	if err := os.WriteFile(passCfg, []byte(passYAML), 0o600); err != nil {
+	if err := os.WriteFile(okCfg, []byte(okYAML), 0o600); err != nil {
 		t.Fatalf("WriteFile() error = %v", err)
 	}
-	checkFile = passCfg
+	checkFile = okCfg
 
 	checkJSON = false
 	checkQuiet = false
