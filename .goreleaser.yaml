@@ -63,16 +63,20 @@ release:
     owner: GBerghoff
     name: envdiff
 
-brews:
+homebrew_casks:
   - name: envdiff
+    binaries:
+      - envdiff
     repository:
       owner: GBerghoff
       name: homebrew-tap
       branch: main
       token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
-    directory: Formula
     homepage: "https://github.com/GBerghoff/envdiff"
     description: "CLI tool to snapshot and diff environments - helping find the differences that matter"
-    license: "MIT"
-    test: |
-      assert_match version.to_s, shell_output("#{bin}/envdiff --version")
+    hooks:
+      post:
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/envdiff"]
+          end
