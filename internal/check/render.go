@@ -85,7 +85,7 @@ func renderResult(r Result) string {
 
 	line := fmt.Sprintf("  %s %s %s",
 		icon,
-		styles.Key.Render(r.Name),
+		styles.FormatKey(r.Name),
 		styles.Value.Render(r.Actual))
 
 	if r.Status == StatusPass || r.Status == StatusFail {
@@ -108,4 +108,9 @@ func collectFixHints(r *Report) []string {
 // RenderJSON serializes the check report as indented JSON.
 func (r *Report) RenderJSON() ([]byte, error) {
 	return json.MarshalIndent(r, "", "  ")
+}
+
+// RenderCompactJSON serializes the check report as single-line JSON.
+func (r *Report) RenderCompactJSON() ([]byte, error) {
+	return json.Marshal(r)
 }

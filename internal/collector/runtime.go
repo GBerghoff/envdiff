@@ -156,6 +156,18 @@ func init() {
 			Args:      []string{"--version", "--quiet"},
 			VersionRE: regexp.MustCompile(`(\d+\.\d+\.?\d*)`),
 		},
+		{
+			Name:      "curl",
+			Command:   "curl",
+			Args:      []string{"--version"},
+			VersionRE: regexp.MustCompile(`curl (\d+\.\d+\.?\d*)`),
+		},
+		{
+			Name:      "jq",
+			Command:   "jq",
+			Args:      []string{"--version"},
+			VersionRE: regexp.MustCompile(`jq-(\d+\.\d+\.?\d*)`),
+		},
 	}
 
 	for _, d := range defaults {

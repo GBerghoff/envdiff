@@ -96,3 +96,37 @@ func TestLoadSnapshotTarget(t *testing.T) {
 		}
 	})
 }
+
+func TestResolveFormatAndCompactFlags(t *testing.T) {
+	if got, err := resolveCompareOptions("", "", true, true, false, false); err != nil || got != "json" {
+		t.Fatalf("resolveCompareOptions(--json in TTY) = (%q, %v), want (json, nil)", got, err)
+	}
+	if got, err := resolveCompareOptions("", "", true, false, true, true); err != nil || got != "json" {
+		t.Fatalf("resolveCompareOptions(-c --diffs-only in TTY) = (%q, %v), want (json, nil)", got, err)
+	}
+	if _, err := resolveCompareOptions("cli", "", true, false, true, false); err == nil {
+		t.Fatal("expected error combining --compact with --format cli")
+	}
+	if _, err := resolveCompareOptions("md", "", false, false, false, true); err == nil {
+		t.Fatal("expected error combining --diffs-only with --format md")
+	}
+
+	if got, err := resolveSnapshotFormat("json", false, false, true); err != nil || got != "json" {
+		t.Fatalf("resolveSnapshotFormat(-c) = (%q, %v), want (json, nil)", got, err)
+	}
+	if _, err := resolveSnapshotFormat("cli", true, false, true); err == nil {
+		t.Fatal("expected error combining snapshot --compact with --format cli")
+	}
+
+	if useJSON, err := resolveCheckJSON("", false, true); err != nil || !useJSON {
+		t.Fatalf("resolveCheckJSON(-c) = (%v, %v), want (true, nil)", useJSON, err)
+	}
+	if _, err := resolveCheckJSON("cli", false, true); err == nil {
+		t.Fatal("expected error combining check --compact with --format cli")
+	}
+
+	existing := map[string]*snapshot.Snapshot{"ci": snapshot.New()}
+	if got := uniqueTargetName("ci", existing); got != "ci#2" {
+		t.Fatalf("uniqueTargetName(ci) = %q, want ci#2", got)
+	}
+}

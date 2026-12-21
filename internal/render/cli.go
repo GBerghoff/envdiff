@@ -29,11 +29,11 @@ func (r *CLIRenderer) RenderSnapshot(s *snapshot.Snapshot) string {
 
 	// System info
 	b.WriteString(styles.Header.Render("SYSTEM") + "\n")
-	fmt.Fprintf(&b, "  %s %s\n", styles.Key.Render("os"), styles.Value.Render(s.System.OSVersion))
-	fmt.Fprintf(&b, "  %s %s\n", styles.Key.Render("arch"), styles.Value.Render(s.System.Arch))
-	fmt.Fprintf(&b, "  %s %s\n", styles.Key.Render("kernel"), styles.Value.Render(s.System.Kernel))
-	fmt.Fprintf(&b, "  %s %d cores\n", styles.Key.Render("cpu"), s.System.CPUCores)
-	fmt.Fprintf(&b, "  %s %dGB\n", styles.Key.Render("memory"), s.System.MemoryGB)
+	fmt.Fprintf(&b, "  %s %s\n", styles.FormatKey("os"), styles.Value.Render(s.System.OSVersion))
+	fmt.Fprintf(&b, "  %s %s\n", styles.FormatKey("arch"), styles.Value.Render(s.System.Arch))
+	fmt.Fprintf(&b, "  %s %s\n", styles.FormatKey("kernel"), styles.Value.Render(s.System.Kernel))
+	fmt.Fprintf(&b, "  %s %d cores\n", styles.FormatKey("cpu"), s.System.CPUCores)
+	fmt.Fprintf(&b, "  %s %dGB\n", styles.FormatKey("memory"), s.System.MemoryGB)
 
 	// Runtime info
 	b.WriteString(styles.Header.Render("RUNTIME") + "\n")
@@ -43,7 +43,7 @@ func (r *CLIRenderer) RenderSnapshot(s *snapshot.Snapshot) string {
 		if info != nil {
 			fmt.Fprintf(&b, "  %s %s %s\n",
 				styles.Pass.Render("✓"),
-				styles.Key.Render(name),
+				styles.FormatKey(name),
 				styles.Value.Render(info.Version))
 		}
 	}
@@ -71,7 +71,7 @@ func (r *CLIRenderer) RenderSnapshot(s *snapshot.Snapshot) string {
 			version := s.Packages.Items[name]
 			fmt.Fprintf(&b, "  %s %s %s\n",
 				styles.Pass.Render("✓"),
-				styles.Key.Render(name),
+				styles.FormatKey(name),
 				styles.Value.Render(version))
 		}
 	}
@@ -163,13 +163,13 @@ func (r *CLIRenderer) renderFieldDiff(name string, fieldDiff *diff.FieldDiff, no
 		val := formatValue(fieldDiff.NodeValues[nodes[0]])
 		return fmt.Sprintf("  %s %s %s\n",
 			styles.Pass.Render("✓"),
-			styles.Key.Render(name),
+			styles.FormatKey(name),
 			styles.Value.Render(val))
 
 	case diff.StatusRedacted:
 		return fmt.Sprintf("  %s %s %s\n",
 			styles.Dim.Render("⊘"),
-			styles.Key.Render(name),
+			styles.FormatKey(name),
 			styles.Dim.Render(secrets.RedactedValue))
 
 	case diff.StatusDifferent:
@@ -178,7 +178,7 @@ func (r *CLIRenderer) renderFieldDiff(name string, fieldDiff *diff.FieldDiff, no
 			val2 := formatValue(fieldDiff.NodeValues[nodes[1]])
 			return fmt.Sprintf("  %s %s %s → %s\n",
 				styles.Fail.Render("✗"),
-				styles.Key.Render(name),
+				styles.FormatKey(name),
 				styles.Value.Render(val1),
 				styles.Value.Render(val2))
 		}
@@ -186,7 +186,7 @@ func (r *CLIRenderer) renderFieldDiff(name string, fieldDiff *diff.FieldDiff, no
 		var line strings.Builder
 		fmt.Fprintf(&line, "  %s %s ",
 			styles.Fail.Render("✗"),
-			styles.Key.Render(name))
+			styles.FormatKey(name))
 
 		if fieldDiff.Majority != nil {
 			fmt.Fprintf(&line, "%s ", styles.Value.Render(formatValue(fieldDiff.Majority)))

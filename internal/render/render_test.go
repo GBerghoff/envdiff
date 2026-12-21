@@ -397,3 +397,23 @@ func TestFormatMarkdownValue(t *testing.T) {
 		}
 	}
 }
+
+func TestCLIRenderer_LongKeyDoesNotWrap(t *testing.T) {
+	d := &diff.Diff{
+		Nodes:   []string{"ci", "broken"},
+		Summary: diff.Summary{TotalNodes: 2, Different: 1},
+		Diffs: map[string]map[string]*diff.FieldDiff{
+			"env": {
+				"WEBHOOK_SIGNING_SECRET": {
+					Status:     diff.StatusDifferent,
+					NodeValues: map[string]any{"ci": "[REDACTED]", "broken": nil},
+				},
+			},
+		},
+	}
+
+	out := ansi.Strip(NewCLI().RenderDiff(d))
+	if !strings.Contains(out, "WEBHOOK_SIGNING_SECRET [REDACTED]") {
+		t.Fatalf("expected long env var key on a single line without wrapping, got:\n%s", out)
+	}
+}

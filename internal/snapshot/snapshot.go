@@ -84,6 +84,11 @@ func (s *Snapshot) ToJSON() ([]byte, error) {
 	return json.MarshalIndent(s, "", "  ")
 }
 
+// ToCompactJSON serializes the snapshot to single-line JSON.
+func (s *Snapshot) ToCompactJSON() ([]byte, error) {
+	return json.Marshal(s)
+}
+
 // FromJSON deserializes a snapshot from JSON.
 func FromJSON(data []byte) (*Snapshot, error) {
 	var s Snapshot

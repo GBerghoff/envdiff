@@ -134,3 +134,26 @@ func TestFromJSON_InvalidData(t *testing.T) {
 		t.Error("FromJSON() should return error for invalid JSON")
 	}
 }
+
+func TestToCompactJSON(t *testing.T) {
+	snap := New()
+	snap.Hostname = "compact-host"
+	snap.Env["APP_ENV"] = "staging"
+
+	data, err := snap.ToCompactJSON()
+	if err != nil {
+		t.Fatalf("ToCompactJSON() error = %v", err)
+	}
+	for _, b := range data {
+		if b == '\n' {
+			t.Fatalf("expected single-line JSON, got newline in %s", string(data))
+		}
+	}
+	restored, err := FromJSON(data)
+	if err != nil {
+		t.Fatalf("FromJSON() on compact output error = %v", err)
+	}
+	if restored.Hostname != "compact-host" {
+		t.Errorf("Hostname = %q, want %q", restored.Hostname, "compact-host")
+	}
+}

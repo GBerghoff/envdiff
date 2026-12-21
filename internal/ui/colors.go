@@ -2,6 +2,7 @@
 package ui
 
 import (
+	"fmt"
 	"strings"
 
 	"charm.land/lipgloss/v2"
@@ -54,11 +55,19 @@ func DefaultStyles() Styles {
 		Pass:    lipgloss.NewStyle().Foreground(lipgloss.Color(ColorPass)),
 		Fail:    lipgloss.NewStyle().Foreground(lipgloss.Color(ColorFail)),
 		Warn:    lipgloss.NewStyle().Foreground(lipgloss.Color(ColorWarn)),
-		Key:     lipgloss.NewStyle().Width(DefaultKeyWidth),
+		Key:     lipgloss.NewStyle(),
 		Value:   lipgloss.NewStyle().Foreground(lipgloss.Color(ColorValue)),
 		Dim:     lipgloss.NewStyle().Foreground(lipgloss.Color(ColorSecondary)),
 		Divider: lipgloss.NewStyle().Foreground(lipgloss.Color(ColorDivider)),
 	}
+}
+
+// FormatKey right-pads short field names to DefaultKeyWidth without wrapping longer identifiers.
+func (s Styles) FormatKey(name string) string {
+	if len(name) < DefaultKeyWidth {
+		return s.Key.Render(fmt.Sprintf("%-*s", DefaultKeyWidth, name))
+	}
+	return s.Key.Render(name)
 }
 
 // RenderDivider renders a horizontal divider line of the given character width.

@@ -19,11 +19,14 @@ import (
 const dockerTargetPrefix = "docker://"
 
 var (
-	compareOutput   string
-	compareFormat   string
-	compareNoRedact bool
-	compareFile     string
-	dockerRunner    collector.DockerCommandRunner
+	compareOutput    string
+	compareFormat    string
+	compareJSON      bool
+	compareCompact   bool
+	compareDiffsOnly bool
+	compareNoRedact  bool
+	compareFile      string
+	dockerRunner     collector.DockerCommandRunner
 )
 
 var compareCmd = &cobra.Command{
@@ -52,17 +55,21 @@ Examples:
 func init() {
 	compareCmd.Flags().StringVarP(&compareOutput, "output", "o", "", "Output file (default: stdout)")
 	compareCmd.Flags().StringVar(&compareFormat, "format", "", "Output format: cli, md, json (default: cli in TTY, json when piped or using -o)")
+	compareCmd.Flags().BoolVar(&compareJSON, "json", false, "Output as JSON (shorthand for --format json)")
+	compareCmd.Flags().BoolVarP(&compareCompact, "compact", "c", false, "Output single-line compact JSON")
+	compareCmd.Flags().BoolVar(&compareDiffsOnly, "diffs-only", false, "Omit raw snapshots and unchanged fields from JSON output")
 	compareCmd.Flags().BoolVar(&compareNoRedact, "no-redact", false, "Include actual secret values when snapshotting live targets (use with caution)")
 	compareCmd.Flags().StringVarP(&compareFile, "file", "f", "envdiff.yaml", "Path to optional config file for custom runtimes when snapshotting live targets")
 }
 
 func runCompare(cmd *cobra.Command, args []string) error {
-	format, err := resolveCompareFormat(compareFormat, compareOutput, isTerminal(os.Stdout))
+	format, err := resolveCompareOptions(compareFormat, compareOutput, isTerminal(os.Stdout), compareJSON, compareCompact, compareDiffsOnly)
 	if err != nil {
 		return err
 	}
 
 	snapshots := make(map[string]*snapshot.Snapshot, len(args))
+	order := make([]string, 0, len(args))
 	redact := !compareNoRedact
 
 	for _, target := range args {
@@ -70,15 +77,28 @@ func runCompare(cmd *cobra.Command, args []string) error {
 		if err != nil {
 			return err
 		}
-		snapshots[name] = snap
+		uniqueName := uniqueTargetName(name, snapshots)
+		snapshots[uniqueName] = snap
+		order = append(order, uniqueName)
 	}
 
-	d := diff.Compare(snapshots)
+	d := diff.CompareOrdered(order, snapshots)
 
 	var output []byte
 	switch format {
 	case "json":
-		output, err = d.ToJSON()
+		targetDiff := d
+		if compareDiffsOnly {
+			targetDiff = d.DiffsOnly()
+		}
+		if compareCompact {
+			output, err = targetDiff.ToCompactJSON()
+			if err == nil {
+				output = append(output, '\n')
+			}
+		} else {
+			output, err = targetDiff.ToJSON()
+		}
 		if err != nil {
 			return fmt.Errorf("failed to format diff: %w", err)
 		}
@@ -152,6 +172,28 @@ func loadSnapshotTarget(target string, redact bool, configPath string) (string, 
 
 	name := strings.TrimSuffix(filepath.Base(target), filepath.Ext(target))
 	return name, snap, nil
+}
+
+func uniqueTargetName(base string, existing map[string]*snapshot.Snapshot) string {
+	if _, exists := existing[base]; !exists {
+		return base
+	}
+	for i := 2; ; i++ {
+		candidate := fmt.Sprintf("%s#%d", base, i)
+		if _, exists := existing[candidate]; !exists {
+			return candidate
+		}
+	}
+}
+
+func resolveCompareOptions(formatFlag, outputFile string, isTTY, forceJSON, compact, diffsOnly bool) (string, error) {
+	if forceJSON || compact || diffsOnly {
+		if f := strings.ToLower(strings.TrimSpace(formatFlag)); f != "" && f != "json" {
+			return "", fmt.Errorf("--json, --compact, and --diffs-only cannot be combined with --format %s", formatFlag)
+		}
+		return "json", nil
+	}
+	return resolveCompareFormat(formatFlag, outputFile, isTTY)
 }
 
 func resolveCompareFormat(formatFlag, outputFile string, isTTY bool) (string, error) {

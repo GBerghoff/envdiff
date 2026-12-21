@@ -3,18 +3,48 @@
 package diff
 
 import (
+	"sort"
+
 	"github.com/GBerghoff/envdiff/internal/secrets"
 	"github.com/GBerghoff/envdiff/internal/snapshot"
 )
 
 // Compare compares multiple snapshots and produces a Diff.
 func Compare(snapshots map[string]*snapshot.Snapshot) *Diff {
+	names := make([]string, 0, len(snapshots))
+	for name := range snapshots {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	return CompareOrdered(names, snapshots)
+}
+
+// CompareOrdered compares snapshots while preserving the caller's node order.
+func CompareOrdered(order []string, snapshots map[string]*snapshot.Snapshot) *Diff {
 	result := New()
 
-	// Build node list
-	for name := range snapshots {
+	seen := make(map[string]bool, len(snapshots))
+	for _, name := range order {
+		snap, ok := snapshots[name]
+		if !ok || seen[name] {
+			continue
+		}
+		seen[name] = true
 		result.Nodes = append(result.Nodes, name)
-		result.Snapshots[name] = snapshots[name]
+		result.Snapshots[name] = snap
+	}
+	if len(seen) < len(snapshots) {
+		extra := make([]string, 0, len(snapshots)-len(seen))
+		for name := range snapshots {
+			if !seen[name] {
+				extra = append(extra, name)
+			}
+		}
+		sort.Strings(extra)
+		for _, name := range extra {
+			result.Nodes = append(result.Nodes, name)
+			result.Snapshots[name] = snapshots[name]
+		}
 	}
 
 	result.Summary.TotalNodes = len(result.Nodes)

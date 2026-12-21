@@ -249,3 +249,41 @@ func TestShouldIgnore(t *testing.T) {
 		})
 	}
 }
+
+func TestCheck_ExpectedSecretRedactionAndCompactJSON(t *testing.T) {
+	snap := &snapshot.Snapshot{
+		Env: map[string]string{
+			"API_TOKEN": "live-secret-value-123",
+		},
+	}
+	cfg := &config.Config{
+		Env: config.EnvConfig{
+			Expected: map[string]string{
+				"API_TOKEN": "expected-secret-value-456",
+			},
+		},
+	}
+
+	report := Check(snap, cfg)
+	if report.Failed != 1 {
+		t.Fatalf("Failed = %d, want 1", report.Failed)
+	}
+	compact, err := report.RenderCompactJSON()
+	if err != nil {
+		t.Fatalf("RenderCompactJSON() error = %v", err)
+	}
+	out := string(compact)
+	if strings.Contains(out, "\n") {
+		t.Fatalf("expected single-line compact JSON, got %q", out)
+	}
+	if strings.Contains(out, "live-secret-value-123") || strings.Contains(out, "expected-secret-value-456") {
+		t.Fatalf("expected secret values to be redacted in check report, got %s", out)
+	}
+	var decoded Report
+	if err := json.Unmarshal(compact, &decoded); err != nil {
+		t.Fatalf("Unmarshal compact check report error = %v", err)
+	}
+	if len(decoded.Results) != 1 || decoded.Results[0].Actual != "[REDACTED]" || decoded.Results[0].Expected != "[REDACTED]" {
+		t.Fatalf("unexpected decoded results: %+v", decoded.Results)
+	}
+}

@@ -582,4 +582,41 @@ func TestPackageCollector_Collect(t *testing.T) {
 			})
 		}
 	})
+
+	t.Run("linux alpine apk detection", func(t *testing.T) {
+		snap := snapshot.New()
+		pc := &PackageCollector{
+			PackageNames: []string{"musl", "missing"},
+			goos:         "linux",
+			lookPath: func(file string) (string, error) {
+				if file == "apk" {
+					return "/sbin/apk", nil
+				}
+				return "", errors.New("not found")
+			},
+			runCommand: func(_ string, args ...string) ([]byte, error) {
+				pkg := args[len(args)-1]
+				if pkg != "musl" {
+					return nil, errors.New("not installed")
+				}
+				if len(args) >= 2 && args[0] == "info" {
+					return []byte("musl\n"), nil
+				}
+				return []byte("musl-utils-1.2.5-r12 x86_64 {musl} [installed]\nmusl-1.2.5-r12 x86_64 {musl} [installed]\n"), nil
+			},
+		}
+
+		if err := pc.Collect(snap); err != nil {
+			t.Fatalf("Collect() error = %v", err)
+		}
+		if snap.Packages == nil || snap.Packages.Manager != "apk" {
+			t.Fatalf("Manager = %+v, want apk", snap.Packages)
+		}
+		if snap.Packages.Items["musl"] != "1.2.5-r12" {
+			t.Errorf("musl version = %q, want 1.2.5-r12", snap.Packages.Items["musl"])
+		}
+		if _, ok := snap.Packages.Items["missing"]; ok {
+			t.Error("missing should not be present")
+		}
+	})
 }

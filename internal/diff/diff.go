@@ -34,7 +34,7 @@ type Diff struct {
 	Errors        map[string]string                `json:"errors"`
 	Summary       Summary                          `json:"summary"`
 	Diffs         map[string]map[string]*FieldDiff `json:"diffs"`
-	Snapshots     map[string]*snapshot.Snapshot    `json:"snapshots"`
+	Snapshots     map[string]*snapshot.Snapshot    `json:"snapshots,omitempty"`
 }
 
 // New creates an initialized Diff.
@@ -49,9 +49,38 @@ func New() *Diff {
 	}
 }
 
+// DiffsOnly returns a copy of d containing only differing fields and omitting raw snapshots.
+func (d *Diff) DiffsOnly() *Diff {
+	filtered := &Diff{
+		SchemaVersion: d.SchemaVersion,
+		GeneratedAt:   d.GeneratedAt,
+		Nodes:         d.Nodes,
+		Errors:        d.Errors,
+		Summary:       d.Summary,
+		Diffs:         make(map[string]map[string]*FieldDiff, len(d.Diffs)),
+	}
+	for section, fields := range d.Diffs {
+		for name, fd := range fields {
+			if fd == nil || fd.Status != StatusDifferent {
+				continue
+			}
+			if filtered.Diffs[section] == nil {
+				filtered.Diffs[section] = make(map[string]*FieldDiff)
+			}
+			filtered.Diffs[section][name] = fd
+		}
+	}
+	return filtered
+}
+
 // ToJSON serializes the diff to indented JSON.
 func (d *Diff) ToJSON() ([]byte, error) {
 	return json.MarshalIndent(d, "", "  ")
+}
+
+// ToCompactJSON serializes the diff to single-line JSON.
+func (d *Diff) ToCompactJSON() ([]byte, error) {
+	return json.Marshal(d)
 }
 
 // FromJSON deserializes a diff from JSON.

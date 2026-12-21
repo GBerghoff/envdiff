@@ -54,9 +54,15 @@ func TestDefaultStyles(t *testing.T) {
 		}
 	}
 
-	keyRendered := ansi.Strip(s.Key.Render("go"))
+	keyRendered := ansi.Strip(s.FormatKey("go"))
 	if utf8.RuneCountInString(keyRendered) != DefaultKeyWidth {
-		t.Errorf("Key width = %d, want %d", utf8.RuneCountInString(keyRendered), DefaultKeyWidth)
+		t.Errorf("FormatKey(short) width = %d, want %d", utf8.RuneCountInString(keyRendered), DefaultKeyWidth)
+	}
+
+	longKey := "WEBHOOK_SIGNING_SECRET"
+	longRendered := ansi.Strip(s.FormatKey(longKey))
+	if strings.Contains(longRendered, "\n") || longRendered != longKey {
+		t.Errorf("FormatKey(long) = %q, want single-line %q", longRendered, longKey)
 	}
 }
 

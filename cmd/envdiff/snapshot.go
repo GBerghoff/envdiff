@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"strings"
 
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
@@ -18,6 +19,8 @@ var (
 	snapshotNoRedact bool
 	snapshotOutput   string
 	snapshotFormat   string
+	snapshotJSON     bool
+	snapshotCompact  bool
 	snapshotFile     string
 )
 
@@ -44,6 +47,8 @@ func init() {
 	snapshotCmd.Flags().BoolVar(&snapshotNoRedact, "no-redact", false, "Include actual secret values (use with caution)")
 	snapshotCmd.Flags().StringVarP(&snapshotOutput, "output", "o", "", "Output file (default: stdout)")
 	snapshotCmd.Flags().StringVar(&snapshotFormat, "format", "json", "Output format: json, cli, md")
+	snapshotCmd.Flags().BoolVar(&snapshotJSON, "json", false, "Output as JSON (shorthand for --format json)")
+	snapshotCmd.Flags().BoolVarP(&snapshotCompact, "compact", "c", false, "Output single-line compact JSON")
 	snapshotCmd.Flags().StringVarP(&snapshotFile, "file", "f", "envdiff.yaml", "Path to optional config file for custom runtimes")
 }
 
@@ -83,6 +88,11 @@ func collectLocalSnapshot(redact bool, configPath string) (*snapshot.Snapshot, e
 }
 
 func runSnapshot(cmd *cobra.Command, args []string) error {
+	format, err := resolveSnapshotFormat(snapshotFormat, cmd.Flags().Changed("format"), snapshotJSON, snapshotCompact)
+	if err != nil {
+		return err
+	}
+
 	snap, err := collectLocalSnapshot(!snapshotNoRedact, snapshotFile)
 	if err != nil {
 		return err
@@ -91,17 +101,22 @@ func runSnapshot(cmd *cobra.Command, args []string) error {
 	// Format output
 	var output []byte
 
-	switch snapshotFormat {
+	switch format {
 	case "json":
-		output, err = snap.ToJSON()
+		if snapshotCompact {
+			output, err = snap.ToCompactJSON()
+			if err == nil {
+				output = append(output, '\n')
+			}
+		} else {
+			output, err = snap.ToJSON()
+		}
 	case "cli":
 		renderer := render.NewCLI()
 		output = []byte(renderer.RenderSnapshot(snap))
-	case "md", "markdown":
+	case "md":
 		renderer := render.NewMarkdown()
 		output = []byte(renderer.RenderSnapshot(snap))
-	default:
-		return fmt.Errorf("unknown format: %s (use json, cli, or md)", snapshotFormat)
 	}
 
 	if err != nil {
@@ -110,14 +125,14 @@ func runSnapshot(cmd *cobra.Command, args []string) error {
 
 	// Write output
 	if snapshotOutput != "" {
-		if snapshotFormat == "cli" {
+		if format == "cli" {
 			output = []byte(ansi.Strip(string(output)))
 		}
 		if err := os.WriteFile(snapshotOutput, output, 0600); err != nil {
 			return fmt.Errorf("failed to write output: %w", err)
 		}
 		fmt.Fprintf(os.Stderr, "Snapshot saved to %s\n", snapshotOutput)
-	} else if snapshotFormat == "cli" {
+	} else if format == "cli" {
 		// Downsample colors for stdout's profile (plain text when piped or NO_COLOR).
 		_, _ = lipgloss.Print(string(output))
 	} else {
@@ -125,4 +140,25 @@ func runSnapshot(cmd *cobra.Command, args []string) error {
 	}
 
 	return nil
+}
+
+func resolveSnapshotFormat(formatFlag string, formatChanged, forceJSON, compact bool) (string, error) {
+	f := strings.ToLower(strings.TrimSpace(formatFlag))
+	if f == "markdown" {
+		f = "md"
+	}
+	if forceJSON || compact {
+		if formatChanged && f != "json" {
+			return "", fmt.Errorf("--json and --compact cannot be combined with --format %s", formatFlag)
+		}
+		return "json", nil
+	}
+	switch f {
+	case "", "json":
+		return "json", nil
+	case "cli", "md":
+		return f, nil
+	default:
+		return "", fmt.Errorf("unknown format: %s (use json, cli, or md)", formatFlag)
+	}
 }

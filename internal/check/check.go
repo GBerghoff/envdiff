@@ -5,9 +5,11 @@ package check
 import (
 	"fmt"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"github.com/GBerghoff/envdiff/internal/config"
+	"github.com/GBerghoff/envdiff/internal/secrets"
 	"github.com/GBerghoff/envdiff/internal/snapshot"
 	"github.com/Masterminds/semver/v3"
 )
@@ -37,9 +39,14 @@ func Check(snap *snapshot.Snapshot, cfg *config.Config) *Report {
 		Results: []Result{},
 	}
 
-	// Check runtime versions
-	for name, constraint := range cfg.Runtime {
-		result := checkRuntime(snap, name, constraint, cfg.Fix[name])
+	// Check runtime versions in sorted order for deterministic output
+	runtimeNames := make([]string, 0, len(cfg.Runtime))
+	for name := range cfg.Runtime {
+		runtimeNames = append(runtimeNames, name)
+	}
+	sort.Strings(runtimeNames)
+	for _, name := range runtimeNames {
+		result := checkRuntime(snap, name, cfg.Runtime[name], cfg.Fix[name])
 		report.Results = append(report.Results, result)
 		updateCounts(report, result.Status)
 	}
@@ -61,9 +68,14 @@ func Check(snap *snapshot.Snapshot, cfg *config.Config) *Report {
 		updateCounts(report, result.Status)
 	}
 
-	// Check expected environment variable values
-	for name, expected := range cfg.Env.Expected {
-		result := checkEnvExpected(snap, name, expected, cfg.Fix[name])
+	// Check expected environment variable values in sorted order
+	expectedNames := make([]string, 0, len(cfg.Env.Expected))
+	for name := range cfg.Env.Expected {
+		expectedNames = append(expectedNames, name)
+	}
+	sort.Strings(expectedNames)
+	for _, name := range expectedNames {
+		result := checkEnvExpected(snap, name, cfg.Env.Expected[name], cfg.Fix[name])
 		report.Results = append(report.Results, result)
 		updateCounts(report, result.Status)
 	}
@@ -192,10 +204,15 @@ func checkEnvRequired(snap *snapshot.Snapshot, name string, fix config.FixConfig
 }
 
 func checkEnvExpected(snap *snapshot.Snapshot, name, expected string, fix config.FixConfig) Result {
+	isSecret := secrets.IsSecret(name)
+	displayExpected := expected
+	if isSecret {
+		displayExpected = secrets.RedactedValue
+	}
 	result := Result{
 		Category: "env",
 		Name:     name,
-		Expected: expected,
+		Expected: displayExpected,
 	}
 
 	val, exists := snap.Env[name]
@@ -209,13 +226,21 @@ func checkEnvExpected(snap *snapshot.Snapshot, name, expected string, fix config
 		return result
 	}
 
-	result.Actual = val
+	if isSecret {
+		result.Actual = secrets.RedactedValue
+	} else {
+		result.Actual = val
+	}
 	if val == expected {
 		result.Status = StatusPass
 		result.Message = "matches"
 	} else {
 		result.Status = StatusFail
-		result.Message = fmt.Sprintf("expected %s", expected)
+		if isSecret {
+			result.Message = "does not match expected value"
+		} else {
+			result.Message = fmt.Sprintf("expected %s", expected)
+		}
 		if fix.WrongVersion != "" {
 			result.FixHint = fix.WrongVersion
 		}

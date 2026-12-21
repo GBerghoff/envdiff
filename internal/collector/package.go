@@ -92,6 +92,9 @@ func (c *PackageCollector) detectManager() string {
 		if c.hasBinary("yum") {
 			return "yum"
 		}
+		if c.hasBinary("apk") {
+			return "apk"
+		}
 	}
 	return ""
 }
@@ -107,6 +110,11 @@ func (c *PackageCollector) checkPackage(manager, name string) string {
 		out, err = c.execOutput("dpkg-query", "-W", "-f=${Version}", name)
 	case "dnf", "yum":
 		out, err = c.execOutput("rpm", "-q", "--queryformat", "%{VERSION}", name)
+	case "apk":
+		if _, err = c.execOutput("apk", "info", "-e", name); err != nil {
+			return ""
+		}
+		out, err = c.execOutput("apk", "list", "-I", name)
 	default:
 		return ""
 	}
@@ -116,6 +124,9 @@ func (c *PackageCollector) checkPackage(manager, name string) string {
 	}
 
 	version := strings.TrimSpace(string(out))
+	if manager == "apk" {
+		return parseAPKVersion(version, name)
+	}
 	if manager == "brew" && version != "" {
 		parts := strings.Fields(version)
 		if len(parts) >= 2 {
@@ -128,4 +139,19 @@ func (c *PackageCollector) checkPackage(manager, name string) string {
 	}
 
 	return version
+}
+
+func parseAPKVersion(output, pkgName string) string {
+	prefix := pkgName + "-"
+	for _, line := range strings.Split(output, "\n") {
+		fields := strings.Fields(line)
+		if len(fields) == 0 || !strings.HasPrefix(fields[0], prefix) {
+			continue
+		}
+		rest := strings.TrimPrefix(fields[0], prefix)
+		if len(rest) > 0 && rest[0] >= '0' && rest[0] <= '9' {
+			return rest
+		}
+	}
+	return "installed"
 }

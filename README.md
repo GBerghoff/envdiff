@@ -40,6 +40,9 @@ curl -fsSL https://raw.githubusercontent.com/GBerghoff/envdiff/main/install.sh |
 # Go install
 go install github.com/GBerghoff/envdiff/cmd/envdiff@latest
 
+# Agent skill (Claude Code, Codex, Cursor, Antigravity)
+npx skills add GBerghoff/envdiff
+
 # Or download binary directly from releases
 # https://github.com/GBerghoff/envdiff/releases
 ```
@@ -71,6 +74,7 @@ Capture your environment to JSON.
 
 ```bash
 envdiff snapshot                    # JSON to stdout
+envdiff snapshot -c                 # Single-line compact JSON
 envdiff snapshot -o local.json      # Save to file
 envdiff snapshot --format cli       # Pretty terminal output
 envdiff snapshot --file custom.yaml # Use custom runtimes from config
@@ -90,6 +94,7 @@ Compare two or more snapshots or live targets (`local`, `docker://<container>`).
 ```bash
 envdiff compare local ci.json                   # Live machine vs saved snapshot
 envdiff compare local docker://my-app           # Live machine vs running Docker container
+envdiff compare local docker://my-app -c --diffs-only # Single-line JSON with only differing fields
 envdiff compare local.json ci.json              # Two snapshots
 envdiff compare local.json ci.json staging.json # Multiple snapshots
 envdiff compare local.json ci.json --format md  # Markdown output (cli, md, json)
@@ -113,6 +118,7 @@ Validate your environment against `envdiff.yaml`.
 envdiff check                       # Use ./envdiff.yaml
 envdiff check --file staging.yaml   # Custom config
 envdiff check --json                # JSON output
+envdiff check -c                    # Single-line compact JSON
 envdiff check --quiet               # Exit code only (for CI/hooks)
 ```
 

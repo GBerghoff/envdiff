@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"strings"
 
 	"charm.land/lipgloss/v2"
 
@@ -14,9 +15,11 @@ import (
 )
 
 var (
-	checkFile  string
-	checkJSON  bool
-	checkQuiet bool
+	checkFile    string
+	checkFormat  string
+	checkJSON    bool
+	checkCompact bool
+	checkQuiet   bool
 )
 
 var checkCmd = &cobra.Command{
@@ -34,11 +37,18 @@ Examples:
 
 func init() {
 	checkCmd.Flags().StringVarP(&checkFile, "file", "f", "envdiff.yaml", "Path to requirements file")
+	checkCmd.Flags().StringVar(&checkFormat, "format", "", "Output format: cli, json (default: cli)")
 	checkCmd.Flags().BoolVar(&checkJSON, "json", false, "Output as JSON")
+	checkCmd.Flags().BoolVarP(&checkCompact, "compact", "c", false, "Output single-line compact JSON")
 	checkCmd.Flags().BoolVarP(&checkQuiet, "quiet", "q", false, "Suppress output, exit code only")
 }
 
 func runCheck(cmd *cobra.Command, args []string) error {
+	useJSON, err := resolveCheckJSON(checkFormat, checkJSON, checkCompact)
+	if err != nil {
+		return err
+	}
+
 	// Load configuration
 	cfg, err := config.Load(checkFile)
 	if err != nil {
@@ -87,8 +97,13 @@ func runCheck(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 
-	if checkJSON {
-		output, err := report.RenderJSON()
+	if useJSON {
+		var output []byte
+		if checkCompact {
+			output, err = report.RenderCompactJSON()
+		} else {
+			output, err = report.RenderJSON()
+		}
 		if err != nil {
 			return fmt.Errorf("failed to render JSON: %w", err)
 		}
@@ -102,4 +117,24 @@ func runCheck(cmd *cobra.Command, args []string) error {
 	}
 
 	return nil
+}
+
+func resolveCheckJSON(formatFlag string, forceJSON, compact bool) (bool, error) {
+	f := strings.ToLower(strings.TrimSpace(formatFlag))
+	if forceJSON || compact {
+		if f != "" && f != "json" {
+			return false, fmt.Errorf("--json and --compact cannot be combined with --format %s", formatFlag)
+		}
+		return true, nil
+	}
+	switch f {
+	case "":
+		return false, nil
+	case "cli":
+		return false, nil
+	case "json":
+		return true, nil
+	default:
+		return false, fmt.Errorf("unknown format: %s (use cli or json)", formatFlag)
+	}
 }
