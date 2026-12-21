@@ -3,10 +3,8 @@
 # envdiff
 
 [![CI](https://github.com/GBerghoff/envdiff/actions/workflows/ci.yml/badge.svg)](https://github.com/GBerghoff/envdiff/actions/workflows/ci.yml)
-[![Go Reference](https://pkg.go.dev/badge/github.com/GBerghoff/envdiff.svg)](https://pkg.go.dev/github.com/GBerghoff/envdiff)
-[![codecov](https://codecov.io/gh/GBerghoff/envdiff/graph/badge.svg)](https://app.codecov.io/gh/GBerghoff/envdiff)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 [![Release](https://img.shields.io/github/v/release/GBerghoff/envdiff)](https://github.com/GBerghoff/envdiff/releases/latest)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-linux%20%7C%20macos%20%7C%20windows-lightgrey)](https://github.com/GBerghoff/envdiff/releases)
 [![Featured on trmn](https://www.trmn.sh/badge/envdiff.svg)](https://www.trmn.sh/tools/envdiff?utm_source=badge)
 
