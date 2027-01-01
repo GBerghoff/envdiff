@@ -9,7 +9,9 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/GBerghoff/envdiff/internal/check"
 	"github.com/GBerghoff/envdiff/internal/collector"
+	"github.com/GBerghoff/envdiff/internal/config"
 	"github.com/GBerghoff/envdiff/internal/diff"
 	"github.com/GBerghoff/envdiff/internal/render"
 	"github.com/GBerghoff/envdiff/internal/snapshot"
@@ -59,7 +61,7 @@ func init() {
 	compareCmd.Flags().BoolVarP(&compareCompact, "compact", "c", false, "Output single-line compact JSON")
 	compareCmd.Flags().BoolVar(&compareDiffsOnly, "diffs-only", false, "Omit raw snapshots and unchanged fields from JSON output")
 	compareCmd.Flags().BoolVar(&compareNoRedact, "no-redact", false, "Include actual secret values when snapshotting live targets (use with caution)")
-	compareCmd.Flags().StringVarP(&compareFile, "file", "f", "envdiff.yaml", "Path to optional config file for custom runtimes when snapshotting live targets")
+	compareCmd.Flags().StringVarP(&compareFile, "file", "f", "envdiff.yaml", "Path to optional config file for custom runtimes and environment ignore patterns")
 }
 
 func runCompare(cmd *cobra.Command, args []string) error {
@@ -82,7 +84,13 @@ func runCompare(cmd *cobra.Command, args []string) error {
 		order = append(order, uniqueName)
 	}
 
-	d := diff.CompareOrdered(order, snapshots)
+	var ignoredEnv []string
+	if cfg, err := config.Load(compareFile); err == nil {
+		ignoredEnv = cfg.Env.Ignore
+	}
+	d := diff.CompareOrderedWithEnvFilter(order, snapshots, func(name string) bool {
+		return check.ShouldIgnore(name, ignoredEnv)
+	})
 
 	var output []byte
 	switch format {

@@ -4,7 +4,7 @@ package check
 
 import (
 	"fmt"
-	"path/filepath"
+	"path"
 	"sort"
 	"strings"
 
@@ -286,13 +286,10 @@ func ShouldIgnore(name string, patterns []string) bool {
 }
 
 func matchesPattern(name, pattern string) bool {
-	// Handle glob patterns
-	if strings.Contains(pattern, "*") {
-		matched, err := filepath.Match(pattern, name)
-		if err != nil {
-			return false // Invalid pattern syntax
-		}
-		return matched
+	// Keep exact names, and use the same glob syntax on every platform.
+	if name == pattern {
+		return true
 	}
-	return name == pattern
+	matched, err := path.Match(pattern, name)
+	return err == nil && matched
 }

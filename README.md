@@ -131,7 +131,7 @@ envdiff init --force                # Overwrite existing
 
 ## Configuration
 
-`envdiff.yaml` defines your environment requirements. **Note:** `envdiff check` only probes the runtimes explicitly listed here to keep your validation focused and relevant to your baseline.
+`envdiff.yaml` defines your environment requirements. **Note:** `envdiff check` only probes the runtimes explicitly listed here to keep your validation focused and relevant to your baseline. `envdiff compare` also reads `env.ignore` from this file (or the file passed with `--file`). Matching names are excluded from the comparison and summary, but full JSON output still includes the original snapshots; use `--diffs-only` to omit them.
 
 ```yaml
 runtime:

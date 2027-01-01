@@ -21,6 +21,12 @@ func Compare(snapshots map[string]*snapshot.Snapshot) *Diff {
 
 // CompareOrdered compares snapshots while preserving the caller's node order.
 func CompareOrdered(order []string, snapshots map[string]*snapshot.Snapshot) *Diff {
+	return CompareOrderedWithEnvFilter(order, snapshots, nil)
+}
+
+// CompareOrderedWithEnvFilter omits environment variables selected by ignoreEnv
+// from the comparison and summary without altering the original snapshots.
+func CompareOrderedWithEnvFilter(order []string, snapshots map[string]*snapshot.Snapshot, ignoreEnv func(string) bool) *Diff {
 	result := New()
 
 	seen := make(map[string]bool, len(snapshots))
@@ -63,7 +69,7 @@ func CompareOrdered(order []string, snapshots map[string]*snapshot.Snapshot) *Di
 	compareRuntimeFields(result, snapshots)
 
 	// Compare environment variables
-	compareEnvFields(result, snapshots)
+	compareEnvFields(result, snapshots, ignoreEnv)
 
 	// Compare system packages
 	comparePackageFields(result, snapshots)
@@ -146,7 +152,7 @@ func compareRuntimeFields(result *Diff, snapshots map[string]*snapshot.Snapshot)
 	}
 }
 
-func compareEnvFields(result *Diff, snapshots map[string]*snapshot.Snapshot) {
+func compareEnvFields(result *Diff, snapshots map[string]*snapshot.Snapshot, ignoreEnv func(string) bool) {
 	// Gather all env keys across all snapshots
 	allEnvs := make(map[string]bool)
 	for _, snap := range snapshots {
@@ -156,6 +162,9 @@ func compareEnvFields(result *Diff, snapshots map[string]*snapshot.Snapshot) {
 	}
 
 	for envKey := range allEnvs {
+		if ignoreEnv != nil && ignoreEnv(envKey) {
+			continue
+		}
 		values := make(map[string]any)
 		anyRedacted := false
 		anyMissing := false
