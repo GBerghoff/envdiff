@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/GBerghoff/envdiff/internal/diff"
 	"github.com/GBerghoff/envdiff/internal/snapshot"
 )
 
@@ -128,5 +129,77 @@ func TestResolveFormatAndCompactFlags(t *testing.T) {
 	existing := map[string]*snapshot.Snapshot{"ci": snapshot.New()}
 	if got := uniqueTargetName("ci", existing); got != "ci#2" {
 		t.Fatalf("uniqueTargetName(ci) = %q, want ci#2", got)
+	}
+}
+
+func TestRunCompareHonorsEnvIgnore(t *testing.T) {
+	resetCLIFlags(t)
+	dir := t.TempDir()
+	t.Chdir(dir)
+
+	for _, name := range []string{"dev", "ci"} {
+		snap := snapshot.New()
+		snap.Env = map[string]string{
+			"TERM":           name,
+			"SSH_SESSION_ID": name,
+			"TEMP_1":         name,
+			"WORKER_2":       name,
+			"APP_ENV":        name,
+		}
+		if err := snap.ComputeID(); err != nil {
+			t.Fatal(err)
+		}
+		data, err := snap.ToJSON()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(name+".json", data, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cfg := []byte("env:\n  ignore:\n    - TERM\n    - '*_SESSION*'\n    - 'TEMP_?'\n    - 'WORKER_[12]'\n")
+	if err := os.WriteFile("envdiff.yaml", cfg, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile("custom.yaml", cfg, 0600); err != nil {
+		t.Fatal(err)
+	}
+	compareOutput = "diff.json"
+	compareFormat = "json"
+
+	for _, tc := range []struct {
+		name, configFile string
+		wantDifferent    int
+	}{
+		{"default config", "envdiff.yaml", 1},
+		{"explicit config", "custom.yaml", 1},
+		{"missing optional config", "missing.yaml", 5},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			compareFile = tc.configFile
+			if err := runCompare(compareCmd, []string{"dev.json", "ci.json"}); err != nil {
+				t.Fatal(err)
+			}
+			data, err := os.ReadFile(compareOutput)
+			if err != nil {
+				t.Fatal(err)
+			}
+			d, err := diff.FromJSON(data)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := len(d.Diffs["env"]); got != tc.wantDifferent {
+				t.Errorf("env fields = %d, want %d", got, tc.wantDifferent)
+			}
+			if d.Summary.Different != tc.wantDifferent || d.Summary.TotalFields != tc.wantDifferent+6 {
+				t.Errorf("unexpected summary: %+v", d.Summary)
+			}
+			if fd := d.Diffs["env"]["APP_ENV"]; fd == nil || fd.Status != diff.StatusDifferent {
+				t.Errorf("non-ignored difference missing: %+v", fd)
+			}
+			if got := d.Snapshots["dev"].Env["SSH_SESSION_ID"]; got != "dev" {
+				t.Errorf("raw input snapshot changed: %q", got)
+			}
+		})
 	}
 }
